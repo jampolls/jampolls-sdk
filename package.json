@@ -40,7 +40,7 @@
     "test": "echo \"Tests coming soon!\" && exit 0",
     "lint": "eslint src/",
     "clean": "rimraf dist/",
-    "prepublishOnly": "npm run build:prod"
+    "prepublishOnly": "npm run build"
   },
   "repository": {
     "type": "git",
