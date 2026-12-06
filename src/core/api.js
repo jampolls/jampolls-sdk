@@ -1,4 +1,5 @@
 import { getVoterId } from './voter.js';
+import { SDK_VERSION } from './version.js';
 
 const BASE_URL = 'https://hub.jampolls.com';
 // Internal use only — not documented beyond a generic mention in the public config.
@@ -6,7 +7,6 @@ const ENVIRONMENT_URLS = {
   production: BASE_URL,
   sandbox: 'https://staging-hub.jampolls.com',
 };
-const SDK_VERSION = '1.5.0';
 
 /**
  * Resolve the effective API base URL from widget options.

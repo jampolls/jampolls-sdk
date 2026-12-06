@@ -1,3 +1,5 @@
+import { SDK_VERSION } from './version.js';
+
 const STORAGE_KEY = 'jp_voter_id';
 
 let _resolvedId = null;
@@ -39,7 +41,7 @@ export async function getVoterId(baseUrl) {
 
   _pending = fetch(`${root}/api/v1/voter/identity/`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-SDK-Version': '1.0.0' },
+    headers: { 'Content-Type': 'application/json', 'X-SDK-Version': SDK_VERSION },
     body: JSON.stringify(stored ? { voter_id: stored } : {}),
   })
     .then(async res => {
