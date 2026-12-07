@@ -18,14 +18,34 @@ The official JavaScript SDK for embedding Jampolls **polls**, **ratings**, and *
 Pin to a specific version in production:
 
 ```html
-<script src="https://cdn.jampolls.com/v1.0.0/jampolls.min.js"></script>
+<script src="https://cdn.jampolls.com/v1.5.0/jampolls.min.js"></script>
 ```
+
+If you want an immutable include, pin a version and add [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity):
+
+```html
+<script
+  src="https://cdn.jampolls.com/v1.5.0/jampolls.min.js"
+  integrity="sha384-<hash of the exact file you pinned>"
+  crossorigin="anonymous"></script>
+```
+
+Generate the hash from the file itself: `openssl dgst -sha384 -binary jampolls.min.js | openssl base64 -A`. SRI only works with versioned URLs; `/latest/` updates in place (its content, and therefore its hash, changes on every release) and remains the right choice if you want new SDK versions automatically.
 
 ### npm
 
 ```bash
 npm install @jampolls/sdk
 ```
+
+### Content Security Policy
+
+If your site enforces a CSP, the widget needs:
+
+- `script-src`: `https://cdn.jampolls.com`, only when loading the SDK from the CDN (not needed for the npm build).
+- `connect-src`: `https://hub.jampolls.com` for API fetches, submissions, and the SSE stream. If you point `apiUrl`/`env` elsewhere, allow that origin instead.
+- `style-src`: the SDK injects its stylesheet as an inline `<style>` element, so `'unsafe-inline'` (or a nonce/hash scheme your bundler applies) is required.
+- `img-src`: only if the embeds you host use images (poll/option/question images); allow the origins those images are served from.
 
 ---
 
@@ -74,7 +94,7 @@ export default function Page() {
     <JampollsWidget
       embedKey="YOUR_EMBED_KEY"
       theme="dark"
-      vars={{ '--jp-primary': '#7c3aed', '--jp-radius': '12px', 'max-width': '480px' }}
+      vars={{ '--jp-primary': '#7c3aed', '--jp-radius': '12px' }}
       onVote={({ optionId, removed }) => console.log(optionId, removed)}
       onSubmit={(event) => console.log('submitted', event)}
       onToolChanged={({ tool_type }) => console.log('switched to', tool_type)}
@@ -92,7 +112,6 @@ import { JampollsWidget } from '@jampolls/sdk/vue';
 const vars = {
   '--jp-primary': '#7c3aed',
   '--jp-radius': '12px',
-  'max-width': '480px',
 };
 </script>
 
@@ -109,10 +128,9 @@ const vars = {
 JamPolls.embed('YOUR_EMBED_KEY', '#container', {
   theme: 'dark',       // override the owner's theme setting
   layout: 'auto',      // poll layout: 'vertical' | 'horizontal' | 'auto'
-  vars: {              // override any CSS custom property
+  vars: {              // override the widget's --jp-* custom properties
     '--jp-primary': '#7c3aed',
     '--jp-radius':  '4px',
-    'max-width':    '100%',
   },
   apiUrl: 'http://localhost:8000', // optional, local development only
   startTrigger: 'cover',    // 'auto' (default) | 'cover' | 'manual'
@@ -129,7 +147,7 @@ JamPolls.embed('YOUR_EMBED_KEY', '#container', {
 |---|---|---|
 | `theme` | `'auto' \| 'light' \| 'dark' \| 'jampolls'` | Overrides the owner's dashboard theme. `auto` follows the visitor's system preference. |
 | `layout` | `'vertical' \| 'horizontal' \| 'auto'` | Poll widget layout only. `auto` switches at 520 px container width. |
-| `vars` | `Record<string, string>` | CSS custom property overrides applied directly to the widget. |
+| `vars` | `Record<string, string>` | CSS custom property overrides applied directly to the widget. Only `--jp-*` keys are applied; other keys, and values containing `url(` or `expression(`, are ignored. |
 | `apiUrl` | `string` | API origin override for local development. Defaults to `https://hub.jampolls.com`. |
 | `env` | `'production' \| 'sandbox'` | Target environment copy. Defaults to `'production'`. Ignored if `apiUrl` is also set. |
 | `startTrigger` | `'auto' \| 'cover' \| 'manual'` | Controls when the widget mounts. `auto` (default) mounts immediately. `cover` shows a small branded start screen and mounts on click — nothing is fetched until then. `manual` mounts nothing until you call `.start()` on the instance `embed()` returns. |
@@ -208,7 +226,9 @@ The widget uses CSS custom properties scoped to `.jp-widget`. Override them via 
 }
 ```
 
-The widget fills its container at `width: 100%` up to `max-width`. Control the width by sizing the container or overriding `max-width` via `vars`.
+`vars` only accepts `--jp-*` custom properties (whether set by you or by the embed owner's dashboard settings); other keys, and values containing `url(` or `expression(`, are ignored. Your own stylesheet is not restricted: anything else, like `max-width` above, belongs there.
+
+The widget fills its container at `width: 100%` up to `max-width`. Control the width by sizing the container or setting `max-width` on `.jp-widget` in your own stylesheet.
 
 ---
 

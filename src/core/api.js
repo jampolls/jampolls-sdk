@@ -1,4 +1,5 @@
 import { getVoterId } from './voter.js';
+import { SDK_VERSION } from './version.js';
 
 const BASE_URL = 'https://hub.jampolls.com';
 // Internal use only — not documented beyond a generic mention in the public config.
@@ -6,7 +7,6 @@ const ENVIRONMENT_URLS = {
   production: BASE_URL,
   sandbox: 'https://staging-hub.jampolls.com',
 };
-const SDK_VERSION = '1.5.0';
 
 /**
  * Resolve the effective API base URL from widget options.
@@ -41,7 +41,7 @@ export class JampollsApi {
   }
 
   async fetchTool(embedKey) {
-    const res = await fetch(`${this.baseUrl}/api/v1/widgets/${embedKey}/fetch/?src=embed`, {
+    const res = await fetch(`${this.baseUrl}/api/v1/widgets/${encodeURIComponent(embedKey)}/fetch/?src=embed`, {
       headers: { 'X-SDK-Version': SDK_VERSION },
     });
     // A 404 here means embedKey isn't a legacy single-slot embed — quiz embeds
@@ -56,7 +56,7 @@ export class JampollsApi {
   }
 
   async fetchEmbed(embedKey) {
-    const res = await fetch(`${this.baseUrl}/api/v1/embeds/public/${embedKey}/?src=embed`, {
+    const res = await fetch(`${this.baseUrl}/api/v1/embeds/public/${encodeURIComponent(embedKey)}/?src=embed`, {
       headers: { 'X-SDK-Version': SDK_VERSION },
     });
     const data = await res.json().catch(() => ({}));
@@ -70,7 +70,7 @@ export class JampollsApi {
     if (anonymousId) params.set('anonymous_id', anonymousId);
     const qs = params.toString();
     const res = await fetch(
-      `${this.baseUrl}/api/v1/embeds/public/${embedKey}/quiz-attempt-status/${qs ? `?${qs}` : ''}`,
+      `${this.baseUrl}/api/v1/embeds/public/${encodeURIComponent(embedKey)}/quiz-attempt-status/${qs ? `?${qs}` : ''}`,
       { headers: { 'X-SDK-Version': SDK_VERSION } }
     );
     const data = await res.json().catch(() => ({}));
@@ -85,7 +85,7 @@ export class JampollsApi {
    */
   async checkQuizAnswer(embedKey, { questionId, selectedOptionIds, matches, externalRespondentId }) {
     const anonymousId = await getVoterId(this.baseUrl);
-    const res = await fetch(`${this.baseUrl}/api/v1/embeds/public/${embedKey}/quiz-question-check/`, {
+    const res = await fetch(`${this.baseUrl}/api/v1/embeds/public/${encodeURIComponent(embedKey)}/quiz-question-check/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-SDK-Version': SDK_VERSION },
       body: JSON.stringify({
@@ -116,7 +116,7 @@ export class JampollsApi {
    */
   async submitQuiz(quizSlug, { embedKey, answers, totalTimeSpent, externalRespondentId }) {
     const anonymousId = await getVoterId(this.baseUrl);
-    const res = await fetch(`${this.baseUrl}/api/v1/quizzes/${quizSlug}/submit/`, {
+    const res = await fetch(`${this.baseUrl}/api/v1/quizzes/${encodeURIComponent(quizSlug)}/submit/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-SDK-Version': SDK_VERSION },
       body: JSON.stringify({
@@ -139,7 +139,7 @@ export class JampollsApi {
 
   async vote(embedKey, optionId, remove = false) {
     const voterId = await getVoterId(this.baseUrl);
-    const res = await fetch(`${this.baseUrl}/api/v1/widgets/${embedKey}/vote/`, {
+    const res = await fetch(`${this.baseUrl}/api/v1/widgets/${encodeURIComponent(embedKey)}/vote/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -158,7 +158,7 @@ export class JampollsApi {
 
   async submitRating(embedKey, { rating, comment }) {
     const voterId = await getVoterId(this.baseUrl);
-    const res = await fetch(`${this.baseUrl}/api/v1/widgets/${embedKey}/submit/`, {
+    const res = await fetch(`${this.baseUrl}/api/v1/widgets/${encodeURIComponent(embedKey)}/submit/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -177,7 +177,7 @@ export class JampollsApi {
 
   async submitSurvey(embedKey, answers) {
     const voterId = await getVoterId(this.baseUrl);
-    const res = await fetch(`${this.baseUrl}/api/v1/widgets/${embedKey}/submit/`, {
+    const res = await fetch(`${this.baseUrl}/api/v1/widgets/${encodeURIComponent(embedKey)}/submit/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -14,9 +14,11 @@ export interface WidgetOptions {
   layout?: 'vertical' | 'horizontal' | 'auto';
   /**
    * CSS custom property overrides applied directly to the widget element.
-   * Use this to customise colours, border radius, max-width, etc.
+   * Use this to customise colours, border radius, etc. Only `--jp-*` keys
+   * are applied; other keys, and values containing `url(` or `expression(`,
+   * are ignored. Style anything else from your own stylesheet.
    * @example
-   * vars: { '--jp-primary': '#7c3aed', '--jp-radius': '4px', 'max-width': '100%' }
+   * vars: { '--jp-primary': '#7c3aed', '--jp-radius': '4px' }
    */
   vars?: Record<string, string>;
   /**

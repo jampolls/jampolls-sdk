@@ -1,5 +1,7 @@
 const path = require('path');
+const webpack = require('webpack');
 const TerserPlugin = require('terser-webpack-plugin');
+const pkg = require('./package.json');
 
 module.exports = (env, argv) => {
   const isProd = argv.mode === 'production';
@@ -16,8 +18,18 @@ module.exports = (env, argv) => {
         export: 'default',
       },
       globalObject: 'this',
-      clean: true,
+      // Only the dev pass cleans dist: `npm run build` runs dev then prod,
+      // and the prod pass must not wipe the unminified jampolls.js that
+      // package.json's main/require entries point at.
+      clean: !isProd,
     },
+
+    plugins: [
+      // Keeps the X-SDK-Version header in lockstep with package.json.
+      new webpack.DefinePlugin({
+        __SDK_VERSION__: JSON.stringify(pkg.version),
+      }),
+    ],
 
     module: {
       rules: [

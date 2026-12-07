@@ -38,6 +38,16 @@ function resolveTheme(theme) {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+// Vars come from the embed owner's API settings merged with the host page's
+// opts.vars, so they must stay confined to the widget's own theme tokens: only
+// --jp-* custom properties get through, and values smuggling url() or
+// expression() are dropped. Without this an embed owner could set
+// position/inset/z-index and overlay the host page. The host page's own vars
+// pass the same filter for one consistent contract; it can always style the
+// widget from its own stylesheet instead.
+const SAFE_VAR_NAME = /^--jp-[a-z0-9-]+$/i;
+const UNSAFE_VAR_VALUE = /url\(|expression\(/i;
+
 /**
  * Applies CSS custom property overrides and the fixed-height mode to the
  * rendered .jp-widget element. Shared by every tool renderer so this stays
@@ -47,7 +57,12 @@ export function applyWidgetVisualOverrides(container, vars, autoHeight) {
   const el = container.querySelector('.jp-widget');
   if (!el) return;
   if (vars && typeof vars === 'object') {
-    Object.entries(vars).forEach(([prop, val]) => el.style.setProperty(prop, val));
+    Object.entries(vars).forEach(([prop, val]) => {
+      if (!SAFE_VAR_NAME.test(prop)) return;
+      const value = String(val ?? '').trim();
+      if (UNSAFE_VAR_VALUE.test(value)) return;
+      el.style.setProperty(prop, value);
+    });
   }
   el.classList.toggle('jp-fixed-height', autoHeight === false);
 }
@@ -282,7 +297,7 @@ export function renderRating(container, data, state) {
         const selected = selectedRating === val;
         return `<button type="button" class="jp-number-btn${selected ? ' jp-selected' : ''}" data-value="${val}" aria-pressed="${selected}">${val}</button>`;
       }).join('');
-      bodyContent = `<div class="jp-numbers" role="group" aria-label="Rate from 1 to ${maxRating}">${buttons}</div>`;
+      bodyContent = `<div class="jp-numbers" role="group" aria-label="Rate from 1 to ${Number(maxRating)}">${buttons}</div>`;
     } else if (ratingType === 'emojis') {
       const buttons = RATING_EMOJIS.map((emoji, i) => {
         const val = i + 1;
@@ -294,7 +309,7 @@ export function renderRating(container, data, state) {
       const stars = Array.from({ length: maxRating }, (_, i) => {
         const val = i + 1;
         const filled = selectedRating != null && val <= selectedRating;
-        return `<button type="button" class="jp-star${filled ? ' jp-star-filled' : ''}" data-value="${val}" aria-label="Rate ${val} of ${maxRating}">★</button>`;
+        return `<button type="button" class="jp-star${filled ? ' jp-star-filled' : ''}" data-value="${val}" aria-label="Rate ${val} of ${Number(maxRating)}">★</button>`;
       }).join('');
       bodyContent = `<div class="jp-stars" role="group" aria-label="Rate with stars" data-selected="${selectedRating ?? ''}">${stars}</div>`;
     }
@@ -522,7 +537,7 @@ function renderSurveyQuestionInput(question, value, error, onSetAnswer, otherTex
       const btns = emojis.map((emoji, i) => {
         const val = minVal + i;
         const selected = Number(value) === val;
-        return `<button type="button" class="jp-emoji-btn${selected ? ' jp-selected' : ''}" data-qid="${qid}" data-value="${val}">${emoji}</button>`;
+        return `<button type="button" class="jp-emoji-btn${selected ? ' jp-selected' : ''}" data-qid="${qid}" data-value="${val}">${esc(emoji)}</button>`;
       }).join('');
       return (
         `<div class="jp-survey-question" data-qid="${qid}">` +
@@ -743,10 +758,11 @@ function renderQuizOptions(question, selectedIds, onDisabled) {
       `<div class="jp-quiz-options jp-quiz-options-true-false" role="group" aria-label="Answer options">` +
       question.options
         .map(opt => {
+          const optionId = Number(opt.id);
           const selected = selectedSet.has(opt.id);
           return (
             `<button type="button" class="jp-quiz-option jp-quiz-option-toggle${selected ? ' jp-quiz-option-selected' : ''}"` +
-            ` data-id="${opt.id}"${onDisabled ? ' disabled' : ''} aria-pressed="${selected}">` +
+            ` data-id="${Number.isFinite(optionId) ? optionId : ''}"${onDisabled ? ' disabled' : ''} aria-pressed="${selected}">` +
             `${esc(opt.text)}</button>`
           );
         })
@@ -759,12 +775,13 @@ function renderQuizOptions(question, selectedIds, onDisabled) {
     `<div class="jp-quiz-options" role="group" aria-label="Answer options">` +
     question.options
       .map(opt => {
+        const optionId = Number(opt.id);
         const selected = selectedSet.has(opt.id);
         const optionImage = imageUrl(opt.image);
         const hasMedia = !!optionImage;
         return (
           `<button type="button" class="jp-quiz-option${hasMedia ? ' jp-quiz-option-has-media' : ''}${selected ? ' jp-quiz-option-selected' : ''}"` +
-          ` data-id="${opt.id}"${onDisabled ? ' disabled' : ''} aria-pressed="${selected}">` +
+          ` data-id="${Number.isFinite(optionId) ? optionId : ''}"${onDisabled ? ' disabled' : ''} aria-pressed="${selected}">` +
           (!hasMedia ? quizOptionIndicator(selected, isMultiple) : '') +
           (hasMedia ? `<img class="jp-quiz-option-image" src="${esc(optionImage)}" alt="">` : '') +
           `<span class="jp-quiz-option-text">${esc(opt.text)}</span>` +
@@ -801,6 +818,8 @@ function renderQuizMatching(question, selectedMatches, selectedMatchOptionId, on
 
   const rowsHtml = prompts
     .map(p => {
+      const promptId = Number(p.id);
+      const promptIdAttr = Number.isFinite(promptId) ? promptId : '';
       const assignedOptionId = optionIdByPromptId.get(p.id);
       const assigned = assignedOptionId != null ? optionById.get(assignedOptionId) : null;
       const filled = !!assigned;
@@ -810,7 +829,7 @@ function renderQuizMatching(question, selectedMatches, selectedMatchOptionId, on
         (selectedMatchOptionId != null && !filled ? ' jp-match-slot-targetable' : '');
       const slotInner = filled
         ? `<span class="jp-match-slot-text">${esc(assigned.text)}</span>` +
-          `<button type="button" class="jp-match-slot-eject" data-eject-prompt-id="${p.id}"` +
+          `<button type="button" class="jp-match-slot-eject" data-eject-prompt-id="${promptIdAttr}"` +
           `${onDisabled ? ' disabled' : ''} aria-label="Remove match">×</button>`
         : '<span class="jp-match-slot-placeholder">Drop match</span>';
       return (
@@ -819,7 +838,7 @@ function renderQuizMatching(question, selectedMatches, selectedMatchOptionId, on
         `<span class="jp-match-row-bullet" aria-hidden="true"></span>` +
         `<span class="jp-match-row-text">${esc(p.text)}</span>` +
         `</div>` +
-        `<div class="${slotClass}" data-prompt-id="${p.id}" role="button" tabindex="${onDisabled ? '-1' : '0'}"` +
+        `<div class="${slotClass}" data-prompt-id="${promptIdAttr}" role="button" tabindex="${onDisabled ? '-1' : '0'}"` +
         ` aria-label="${filled ? 'Change match for ' + esc(p.text) : 'Drop match for ' + esc(p.text)}">` +
         slotInner +
         `</div>` +
@@ -831,10 +850,11 @@ function renderQuizMatching(question, selectedMatches, selectedMatchOptionId, on
   const chipsHtml = options
     .filter(o => !assignedOptionIds.has(o.id))
     .map(o => {
+      const chipOptionId = Number(o.id);
       const selected = selectedMatchOptionId === o.id;
       return (
         `<button type="button" class="jp-match-chip${selected ? ' selected' : ''}"` +
-        ` data-option-id="${o.id}"${onDisabled ? ' disabled' : ''}` +
+        ` data-option-id="${Number.isFinite(chipOptionId) ? chipOptionId : ''}"${onDisabled ? ' disabled' : ''}` +
         ` aria-pressed="${selected}">` +
         MATCH_GRIP_SVG +
         `<span class="jp-match-chip-text">${esc(o.text)}</span>` +
@@ -1037,9 +1057,12 @@ function renderQuizBlocked(data, attemptStatus) {
   const footer = show_branding
     ? `<div class="jp-footer"><a href="https://jampolls.com" target="_blank" rel="noopener noreferrer"><span>Powered by</span>${BRAND_LOGO_SVG}</a></div>`
     : '';
+  const attemptsAllowed =
+    attemptStatus?.attempts_allowed != null ? Number(attemptStatus.attempts_allowed) : null;
+  const attemptsUsed = Number(attemptStatus?.attempts_used) || 0;
   const attemptsLine =
-    attemptStatus?.attempts_allowed != null
-      ? `<p class="jp-quiz-blocked-detail">You've used ${attemptStatus.attempts_used} of ${attemptStatus.attempts_allowed} allowed attempt${attemptStatus.attempts_allowed === 1 ? '' : 's'}.</p>`
+    Number.isFinite(attemptsAllowed)
+      ? `<p class="jp-quiz-blocked-detail">You've used ${attemptsUsed} of ${attemptsAllowed} allowed attempt${attemptsAllowed === 1 ? '' : 's'}.</p>`
       : '';
   return (
     '<div class="jp-quiz-blocked">' +
@@ -1070,6 +1093,9 @@ function renderQuizResults(data, results, revealScoreOverride, passThresholdOver
   }
 
   const pct = Number(results.percentage_score) || 0;
+  const correctAnswers = Number(results.correct_answers) || 0;
+  const totalQuestions = Number(results.total_questions) || 0;
+  const totalScore = Number(results.total_score) || 0;
   const hasPassLine = typeof passThreshold === 'number' && passThreshold !== null;
   const passed = hasPassLine ? pct >= passThreshold * 100 : null;
   const passBadge = hasPassLine
@@ -1080,7 +1106,7 @@ function renderQuizResults(data, results, revealScoreOverride, passThresholdOver
     '<div class="jp-quiz-results">' +
     `<p class="jp-quiz-score">${pct}%</p>` +
     passBadge +
-    `<p class="jp-quiz-results-detail">${results.correct_answers}/${results.total_questions} correct · ${results.total_score} pts</p>` +
+    `<p class="jp-quiz-results-detail">${correctAnswers}/${totalQuestions} correct · ${totalScore} pts</p>` +
     '</div>' +
     footer
   );

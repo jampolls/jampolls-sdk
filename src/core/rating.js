@@ -51,7 +51,7 @@ export class RatingWidget {
 
   _startSSE() {
     if (this._sse || this._destroyed) return;
-    const streamUrl = `${this.api.baseUrl}/api/v1/widgets/${this.embedKey}/stream/`;
+    const streamUrl = `${this.api.baseUrl}/api/v1/widgets/${encodeURIComponent(this.embedKey)}/stream/`;
     this._sse = new EmbedSSE(streamUrl, {
       currentToolType: this.toolType,
       onEvent: (event, payload) => this._handleSseEvent(event, payload),
