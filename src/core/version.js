@@ -4,4 +4,4 @@
 // src/ imports (the "module" entry, bundled by the host app without our
 // define) from throwing; bump the fallback alongside package.json on release.
 export const SDK_VERSION =
-  typeof __SDK_VERSION__ !== 'undefined' ? __SDK_VERSION__ : '1.5.0';
+  typeof __SDK_VERSION__ !== 'undefined' ? __SDK_VERSION__ : '1.5.1';
